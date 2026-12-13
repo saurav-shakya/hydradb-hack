@@ -64,7 +64,7 @@ Fix and issue text: [contrib/selfgraph-hydradb-ci.md](contrib/selfgraph-hydradb-
    should ingest be serial?
 5. SelfGraph CI: HydraDB is the default local store, but the Python CI matrix does not run
    the suite on it. We have a fix ready (10 tests, all test-side, plus a CI job). Can we
-   open the issue? (Post after filing the issue, with its link.)
+   open the issue? (Issue: https://github.com/hydra-db/selfgraph/issues/1403)
 6. HydraDB Cypher: `run_cypher` on 0.5.0 rejects `UNWIND` over a literal list and a bare
    `RETURN 1`. Are these on the roadmap, or should tools treat `MATCH ... RETURN` as the
    supported subset?

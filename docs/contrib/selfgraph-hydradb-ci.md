@@ -1,6 +1,6 @@
 # SelfGraph contribution: run the Python suite on HydraDB in CI
 
-Status: issue drafted; fix pushed to the fork, branch `hydradb-ci-suite`
+Status: issue filed as https://github.com/hydra-db/selfgraph/issues/1403; fix pushed to the fork, branch `hydradb-ci-suite`
 (https://github.com/saurav-shakya/selfgraph). Waiting for a maintainer `/approved`.
 
 SelfGraph's contribution flow is issue-first: post the issue, wait for a maintainer to
@@ -78,7 +78,7 @@ The TypeScript store matrix has the same gap. I would leave that to a follow-up 
 
 ---
 
-## PR body (fill after `/approved`; replace `#NNNN`)
+## PR body (fill after `/approved`)
 
 **Title:** Run the Python suite on HydraDB in CI and fix the 10 tests that fail there
 
@@ -123,7 +123,7 @@ Adds `hydradb` to the `backends-python` CI matrix. Ten tests failed there: six u
 
 ### Linked issue
 
-Closes #NNNN
+Closes #1403
 
 ### AI Assistance
 
