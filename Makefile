@@ -49,3 +49,15 @@ ingest: ## build the news graph in HydraDB with LLM extraction (needs ANTHROPIC_
 
 ingest-regex: ## build a no-LLM graph for local tests
 	$(PY) -m bench.ingest --extraction regex --namespace multihop-regex
+
+K ?= 6
+BUDGET ?= 3000
+.PHONY: dev-rag dev-graph dev-hybrid
+dev-rag: ## RAG on the dev split (K=6 by default)
+	$(PY) -m bench.run --system rag --split dev --k $(K)
+
+dev-graph: ## graph on the dev split (BUDGET=3000 by default)
+	$(PY) -m bench.run --system graph --split dev --budget $(BUDGET)
+
+dev-hybrid: ## graph + RAG on the dev split
+	$(PY) -m bench.run --system hybrid --split dev --k $(K) --budget $(BUDGET)

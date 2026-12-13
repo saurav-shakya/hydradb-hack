@@ -38,6 +38,10 @@ PRICES = {
 # decision traces, so those two passes are answered empty without an LLM call.
 SKIPPED_PASSES = {"preferences", "decisions"}
 
+# WIREPATH_FAKE_LLM=1 answers every call with a fixed reply. For testing the pipeline
+# without a key; run names get a "fake-" prefix so these never pass for real results.
+FAKE = os.getenv("WIREPATH_FAKE_LLM") == "1"
+
 
 @dataclass
 class CallRecord:
@@ -139,6 +143,11 @@ class LLM:
         return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
     async def _call(self, payload: dict[str, Any], tag: str) -> tuple[Any, CallRecord]:
+        if FAKE:
+            # Pipeline smoke tests only: no API call, nothing cached, zero tokens.
+            rec = CallRecord(tag, 0, 0, 0.0, cached=False)
+            self.ledger.add(rec)
+            return [{"type": "text", "text": "Fake reply.\nAnswer: Yes"}], rec
         key = self._key(payload)
         hit = self._cache.get(key)
         if hit is not None:
