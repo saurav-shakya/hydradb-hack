@@ -74,3 +74,11 @@ dev-graph: ## graph on the dev split (BUDGET=3000 by default)
 
 dev-hybrid: ## graph + RAG on the dev split
 	$(PY) -m bench.run --system hybrid --split dev --k $(K) --budget $(BUDGET)
+
+.PHONY: eval eval-dev
+eval: data hydradb-up ## rerun every number: build graph (cached), run frozen systems on test, write report
+	$(PY) -m bench.ingest --extraction llm
+	$(PY) -m bench.evaluate --split test
+
+eval-dev: ## the same frozen systems on the dev split
+	$(PY) -m bench.evaluate --split dev

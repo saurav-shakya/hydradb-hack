@@ -34,7 +34,7 @@ def main() -> None:
     parser.add_argument("--split", default="test")
     args = parser.parse_args()
     frozen = json.loads(FROZEN.read_text())
-    runs = {label: load(args.split, name) for label, name in frozen["runs"].items()}
+    runs = {label: load(args.split, run["name"]) for label, run in frozen["runs"].items()}
     base_rows = runs["rag"][1]
 
     lines = [
