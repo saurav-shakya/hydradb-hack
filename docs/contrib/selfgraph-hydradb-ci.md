@@ -1,6 +1,7 @@
 # SelfGraph contribution: run the Python suite on HydraDB in CI
 
-Status: issue drafted, fix ready on the fork. Waiting for a maintainer `/approved`.
+Status: issue drafted; fix pushed to the fork, branch `claude/friendly-keller-osgp1a`
+(https://github.com/saurav-shakya/selfgraph). Waiting for a maintainer `/approved`.
 
 SelfGraph's contribution flow is issue-first: post the issue, wait for a maintainer to
 comment `/approved`, then the issue author opens the PR. Only the author or an assignee
@@ -107,7 +108,9 @@ Adds `hydradb` to the `backends-python` CI matrix. Ten tests failed there: six u
 
 ### Validation
 
-- Full Python suite, serially, on a node started by the new CI step: <RESULT>.
+- Full Python suite, serially, on a fresh node started by the new CI step: 2,609 passed, 128 skipped,
+  1 failed (`test_import_cost`, from a `sitecustomize` module in my sandbox; not on CI runners).
+  Before the change, 10 tests failed on HydraDB.
 - The changed files on kuzu and sqlite: 301 passed / 289 passed, 12 skipped, as before.
 - `ruff check` and `ruff format --check` on `tests/`.
 - No behaviour change, so no TypeScript or conformance change.
