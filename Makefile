@@ -42,3 +42,10 @@ llm-check: ## one tiny real Anthropic call (needs ANTHROPIC_API_KEY)
 
 test: ## unit tests (no key, no network)
 	$(PY) -m pytest -q tests
+
+.PHONY: ingest ingest-regex
+ingest: ## build the news graph in HydraDB with LLM extraction (needs ANTHROPIC_API_KEY)
+	$(PY) -m bench.ingest --extraction llm
+
+ingest-regex: ## build a no-LLM graph for local tests
+	$(PY) -m bench.ingest --extraction regex --namespace multihop-regex
