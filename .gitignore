@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+!.env.example
+.hydradb/
+bench/data/
+bench/cache/
+node_modules/
+.next/
+.DS_Store
