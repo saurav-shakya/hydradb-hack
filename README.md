@@ -1,6 +1,6 @@
-# Threadline
+# Wirepath
 
-Ask the news. See the thread.
+Follow the wire. See the path.
 
 Graph-backed Q&A over news: every answer shows the path through the knowledge graph and the
 source articles. Built on [HydraDB](https://github.com/hydra-db/hydradb) and

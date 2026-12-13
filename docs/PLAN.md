@@ -1,12 +1,12 @@
 # Build plan: graph-backed news and intel Q&A
 
-Working name: **Threadline** (can change). Tagline: *Ask the news. See the thread.*
+Working name: **Wirepath**. Tagline: *Follow the wire. See the path.*
 
 Hackathon window: Dec 13, 09:00 IST to Dec 15, 09:00 IST.
 
 ## 1. What we are building
 
-Analysts paste or connect a news feed. Threadline turns it into a versioned knowledge
+Analysts paste or connect a news feed. Wirepath turns it into a versioned knowledge
 graph: people, companies, products, events, and who-did-what-when. Every answer comes
 with the **path through the graph** and the **source articles** it relied on, and you
 can ask the question **as of a date** ("what did we know on Oct 15?").
