@@ -4,63 +4,51 @@ What we hit while building Wirepath, what we did about it, and what we sent upst
 
 ## SelfGraph
 
-### 1. Retrieved passages have no provenance (issue to open, PR planned)
+We pin `selfgraph==0.3.0` from PyPI.
 
-**Problem.** `graph.retrieve()` returns source passages only as plain text lines inside
-`result.context`. `RetrievalResult` has no structured list of passages, so a caller cannot
-tell which source (`source_id`), version, or chunk a passage came from, or when it took effect.
-An app that must show "this answer came from these documents" cannot do it from the result.
+### Lesson: read the release you run, not an old fork
 
-**Workaround in Wirepath.** We re-chunk each article with SelfGraph's own `chunk_text`
-(deterministic) and map passage text back to its article. Works, but it duplicates
-SelfGraph internals and breaks if chunking settings change.
+Our first notes listed two "gaps": no passage provenance in `retrieve`, and no way to skip
+the preferences and decisions extraction passes. Both came from reading a fork last synced
+on Nov 16. SelfGraph 0.3.0 already has both:
 
-**Proposed change.** Add `passages: list[Passage]` to `RetrievalResult`, filled by
-`_collect_passages`, each with `text`, `source_id`, `source_version`, `chunk_id`, `index`,
-`event_time`, `metadata`, and the overlap `score`. `context` stays byte-for-byte the same,
-so nothing breaks. Port to `typescript/` and extend the conformance pair.
+- `RetrievalResult.context_records` gives every record as `{kind, id, text, labels, n}`;
+  passage ids are chunk ids. With `numbered=True` the result also carries `evidence`, and
+  `graph.check_citations(answer, result)` checks an answer's citations with no LLM.
+- `SelfGraph(..., llm_tasks={"preferences": {"enabled": False}, "decisions": {"enabled": False}})`
+  turns off the two passes news does not need. That halves extraction calls on MultiHop-RAG
+  (3,320 chunks: about 6,600 calls saved).
 
-Draft issue title: *retrieve: expose passages with their source, version, and chunk*
+We use both. No issue needed.
 
-### 2. No way to choose which LLM extraction passes run (issue to open)
+### Running the SelfGraph test suite against HydraDB 0.5.0
 
-**Problem.** LLM extraction always runs four passes per chunk: entities, relations,
-preferences, and decisions. For documents with no user preferences or decision traces
-(news, filings, papers), half the LLM calls return nothing but are still paid for.
-On MultiHop-RAG (3,320 chunks) that is about 6,600 wasted calls.
+To find real problems for a contribution, we run SelfGraph's own suite with
+`SELFGRAPH_TEST_STORE=hydradb` against a separate HydraDB 0.5.0 node (the suite wipes
+the store). Results and any issues we file are listed below as they come in.
 
-**Workaround in Wirepath.** Our `LLMClient.generate` answers the preferences and
-decisions output models with empty lists without calling the model.
+### Observations
 
-**Proposed change.** A `passes=` option on `SelfGraph(...)` and `insert.text(...)`
-(default: all four, so no behaviour change), validated against the known pass names,
-mirrored in the CLI (`--passes`), MCP, and TypeScript.
-
-Draft issue title: *insert.text: let callers choose the extraction passes*
-
-### 3. Observation, not a bug
-
-Without a schema or `contradiction="llm"`, a newer `WORKS_AT` does not retire the older
-one; both stay current and `as_of` still separates them. This is documented. We use
-`event_time` on every article so `as_of` reads work.
+- Without a schema or `contradiction="llm"`, a newer `WORKS_AT` does not retire the older
+  one; both stay current and `as_of` still separates them. Documented behaviour.
+- Entity ids must start with the type's prefix (`newssource:` for `NewsSource`), and some
+  prefixes are reserved (`source:`). Clear errors; cost us two quick retries.
 
 ## HydraDB
 
 - 0.5.0 Docker image worked first try with the README recipe. On Linux the bind mounts
-  must be owned by uid 10001; our `make hydradb-up` does the `chown` inside a throwaway
+  must be owned by uid 10001; `make hydradb-up` does the `chown` inside a throwaway
   container, so no `sudo` is needed.
-- Ingest throughput on one local node: about 20 articles (2,000 entities and relations)
-  in 4.6 s through SelfGraph.
+- Ingest throughput on one local node: about 0.45 articles/s with 4 workers, including
+  about 100 `MENTIONS` edges per article.
 
 ## Questions for maintainers (post in Discord)
 
-1. SelfGraph: are issues 1 and 2 welcome? We would like to open the PR for issue 1 first
-   (it matters for any app that cites sources).
-2. Hackathon: MultiHop-RAG has no official test split. We fixed a seeded, stratified
+1. Hackathon: MultiHop-RAG has no official test split. We fixed a seeded, stratified
    10% dev / 90% test split, committed before any test run. Is that acceptable?
-3. Hackathon: the official MultiHop-RAG scorer counts an answer as correct if it shares
+2. Hackathon: the official MultiHop-RAG scorer counts an answer as correct if it shares
    one word with the gold answer. We report it plus a strict exact-match score. OK?
-4. HydraDB: for a small public demo, is a single node on a VM with a local disk fine, or
+3. HydraDB: for a small public demo, is a single node on a VM with a local disk fine, or
    do you recommend S3/R2 as the store even at this size?
-5. HydraDB: can SelfGraph `insert.text` calls run concurrently against one node
-   (auto-commit, independent writes), or should ingest be serial?
+4. HydraDB: can SelfGraph `insert.text` calls run concurrently against one node, or
+   should ingest be serial?
