@@ -78,14 +78,16 @@ The TypeScript store matrix has the same gap. I would leave that to a follow-up 
 
 ---
 
-## PR body (fill after `/approved`)
+## PR body
 
-**Title:** Run the Python suite on HydraDB in CI and fix the 10 tests that fail there
+**Open:** https://github.com/hydra-db/selfgraph/compare/main...saurav-shakya:selfgraph:hydradb-ci-suite?expand=1
+
+**Title:** Run the Python and TypeScript suites on HydraDB in CI
 
 ```markdown
 ## Summary
 
-Adds `hydradb` to the `backends-python` CI matrix. Ten tests failed there: six used Cypher outside HydraDB's subset, one read a schema left in the shared namespace, and three sized the 2 MiB message-limit check for an older row shape. Tests and CI only.
+Adds `hydradb` to the `backends-python` and `backends-typescript` CI matrices, started from one composite action. Fixes the tests that failed there: Cypher outside HydraDB's subset, a schema read from a shared namespace, message-limit sizes for an older row shape, and timing assumptions. Tests and CI only.
 
 <details>
 <summary>Implementation details</summary>
@@ -96,30 +98,48 @@ Adds `hydradb` to the `backends-python` CI matrix. Ten tests failed there: six u
 
 ### Decisions
 
-- `tests/helpers.py::rows_cypher(graph, n)` gives a statement and params that return n rows on the
-  test store. On HydraDB it seeds n entities in a namespace of their own and runs `MATCH ... RETURN`;
-  every other store keeps the `UNWIND range(...)` it ran before, so their coverage is unchanged.
-- The MCP compact-JSON test reads a missing property (`n.absent`) on HydraDB to get a `null` cell,
-  since HydraDB has no bare `RETURN`.
-- The limit tests take their sizes from `selfgraph.stores.hydradb._MAX_WRITE_BYTES`, so they keep
-  testing the edge of the cap if it or the row shape changes again.
-- The CI node is the 0.5.0 image `docs/backends.md` names, on the port and token `tests/helpers.py`
-  already defaults to.
+- `.github/actions/hydradb` starts the pinned 0.5.0 node `docs/backends.md` names, on the port and
+  token each suite's helpers already default to (17687 for Python, 17688 for TypeScript), and waits
+  on `/readyz`. Both jobs use it, so the image and token are set in one place.
+- `rows_cypher` (Python) and `rowsCypher` (TypeScript) give a statement and params that return n
+  rows. On HydraDB they seed n entities in a namespace of their own and run `MATCH ... RETURN`; every
+  other store keeps the `UNWIND range(...)` it ran before, so its coverage is unchanged.
+- The MCP compact-JSON test reads a missing property to get a `null` cell, since HydraDB has no bare
+  `RETURN`.
+- The message-limit tests take their sizes from the store's write cap (`_MAX_WRITE_BYTES`, and
+  `MAX_WRITE_BYTES` now exported from `src/stores/hydradb.ts` but not from the package index), so
+  they keep testing the edge of the cap if it or the row shape changes.
+- The strict-schema test and the vowel-sign entity test use namespaces of their own instead of the
+  shared default.
+- Interrupted-move tests: how many writes a retype makes depends on which of a relation's two edges
+  `_move_traces` rereads while both exist, and HydraDB returns them in an order that follows keys
+  hashed from the namespace (one run made 43 writes, the next 31). A cut past a run's last write
+  never fires, so the tests now check that such a run still ends in the same state.
+- `storeTimeout` gives the TypeScript conformance and preference delete-count tests 20 minutes on
+  HydraDB; they took 12.5 and 10 minutes on one node. Other stores keep 120 seconds.
 
 ### Validation
 
-- Full Python suite, serially, on a fresh node started by the new CI step: 2,609 passed, 128 skipped,
-  1 failed (`test_import_cost`, from a `sitecustomize` module in my sandbox; not on CI runners).
-  Before the change, 10 tests failed on HydraDB.
-- The changed files on kuzu and sqlite: 301 passed / 289 passed, 12 skipped, as before.
-- `ruff check` and `ruff format --check` on `tests/`.
-- No behaviour change, so no TypeScript or conformance change.
+- Python, full suite, serially, on a fresh node started by the action: 2,708 passed, 131 skipped,
+  2 failed. One was `test_import_cost` (a `sitecustomize` module in my sandbox; not on CI runners);
+  the other was the interrupted-move retype case, fixed in the last commit and now passing on
+  HydraDB, SQLite and Kuzu. Before this change, 10 tests failed on HydraDB.
+- TypeScript, on a fresh node: every file that failed on HydraDB passes after the changes. The
+  slowest ones, timed alone: conformance 750 s, preference delete-count 598 s, interrupted merge
+  233 s, interrupted retype 180 s. `e2e.test.ts` failed only because my sandbox had another
+  server on 7687; on CI it skips.
+- The changed Python files on Kuzu and SQLite pass as before.
+- `ruff check`, `ruff format --check`, `biome check` and `tsc --noEmit` on the changed files.
+- No library behaviour changes, so no conformance fixture or `docs/errors.md` change.
 
 ### Limits
 
-- The TypeScript `backends-typescript` matrix still has no HydraDB job; that can follow.
-- `pytest -n` against one HydraDB node shares the `default` namespace across workers; CI
-  shards in separate jobs, so it is not affected.
+- In my sandbox (16 GB), a full TypeScript run against one HydraDB 0.5.0 node grew the server to
+  about 15 GB resident, and the kernel OOM-killed it about 25 minutes in. Two other HydraDB nodes
+  were running on the same machine at the time. If the new TypeScript job hits this on a 16 GB
+  runner, it is a HydraDB memory issue rather than a test failure, and I can report it separately.
+- `pytest -n` against one HydraDB node shares the `default` namespace across workers; CI shards in
+  separate jobs, so it is not affected.
 
 ### Linked issue
 
