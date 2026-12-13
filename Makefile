@@ -50,6 +50,15 @@ ingest: ## build the news graph in HydraDB with LLM extraction (needs ANTHROPIC_
 ingest-regex: ## build a no-LLM graph for local tests
 	$(PY) -m bench.ingest --extraction regex --namespace multihop-regex
 
+CACHE_TAR := wirepath-cache.tar.gz
+.PHONY: cache-pack cache-unpack
+cache-pack: ## pack the LLM response cache + ingest logs for a GitHub release
+	tar czf $(CACHE_TAR) bench/cache/llm.sqlite bench/cache/ingest-*.jsonl bench/cache/ingest-cost-*.json
+	@ls -lh $(CACHE_TAR)
+
+cache-unpack: ## unpack a downloaded cache (makes ingest and eval free and offline)
+	tar xzf $(CACHE_TAR)
+
 .PHONY: api
 api: ## run the Wirepath API on :8000
 	.venv/bin/uvicorn app.main:app --port 8000 --reload
