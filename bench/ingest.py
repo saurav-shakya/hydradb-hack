@@ -24,6 +24,7 @@ import time
 
 from selfgraph import SelfGraph
 
+from bench.chunks import article_text
 from bench.config import settings
 from bench.data import Article, load_corpus
 from bench.llm import LLM
@@ -82,7 +83,7 @@ def article_facts(article: Article, mentioned: list[str]) -> dict:
 
 async def ingest_article(graph: SelfGraph, article: Article) -> dict:
     t0 = time.perf_counter()
-    text = f"{article.title}\n\n{article.body}"
+    text = article_text(article)
     result = await graph.insert.text(
         text,
         source_id=article.id,
@@ -112,7 +113,12 @@ async def run(limit: int | None, extraction: str, workers: int, namespace: str) 
     todo = [a for a in articles if a.id not in done]
     print(f"namespace={namespace} extraction={extraction} articles={len(articles)} done={len(done)} todo={len(todo)}")
 
-    kwargs = {"llm": llm} if llm else {"extraction": extraction}
+    # News has no user preferences or decision traces: turn those two LLM passes off.
+    kwargs = (
+        {"llm": llm, "llm_tasks": {"preferences": {"enabled": False}, "decisions": {"enabled": False}}}
+        if llm
+        else {"extraction": extraction}
+    )
     queue: asyncio.Queue[Article] = asyncio.Queue()
     for a in todo:
         queue.put_nowait(a)

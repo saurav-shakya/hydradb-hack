@@ -21,8 +21,13 @@ class Chunk:
     text: str
 
 
+def article_text(article: Article) -> str:
+    """The exact text both systems index: title, blank line, body."""
+    return f"{article.title}\n\n{article.body}"
+
+
 def article_chunks(article: Article) -> list[Chunk]:
-    return [Chunk(article.id, c.index, c.text) for c in chunk_text(article.body)]
+    return [Chunk(article.id, c.index, c.text) for c in chunk_text(article_text(article))]
 
 
 @lru_cache(maxsize=1)
