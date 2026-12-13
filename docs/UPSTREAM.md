@@ -23,9 +23,19 @@ We use both. No issue needed.
 
 ### Running the SelfGraph test suite against HydraDB 0.5.0
 
-To find real problems for a contribution, we run SelfGraph's own suite with
-`SELFGRAPH_TEST_STORE=hydradb` against a separate HydraDB 0.5.0 node (the suite wipes
-the store). Results and any issues we file are listed below as they come in.
+To find real problems for a contribution, we ran SelfGraph's own suite with
+`SELFGRAPH_TEST_STORE=hydradb` against a separate HydraDB 0.5.0 node, at upstream `ab2c77bb`.
+
+- First run: 29 failed, 2,345 passed, 239 skipped (26 min, serial).
+- 19 of the 29 also fail on Kuzu in our sandbox; with the extras CI installs
+  (`tokenizer,code,...`) 18 of them pass, and the last one is our sandbox's `sitecustomize`.
+- 10 fail on HydraDB only. Upstream CI never runs the suite on HydraDB, though it is now
+  the default local store. Causes: six tests use Cypher outside HydraDB's subset, one
+  depends on test order in the shared `default` namespace, and three message-limit tests
+  were sized for an older row shape, so they no longer cross the 2 MiB cap.
+
+Fix and issue text: [contrib/selfgraph-hydradb-ci.md](contrib/selfgraph-hydradb-ci.md).
+
 
 ### Observations
 
@@ -52,3 +62,9 @@ the store). Results and any issues we file are listed below as they come in.
    do you recommend S3/R2 as the store even at this size?
 4. HydraDB: can SelfGraph `insert.text` calls run concurrently against one node, or
    should ingest be serial?
+5. SelfGraph CI: HydraDB is the default local store, but the Python CI matrix does not run
+   the suite on it. We have a fix ready (10 tests, all test-side, plus a CI job). Can we
+   open the issue? (Post after filing the issue, with its link.)
+6. HydraDB Cypher: `run_cypher` on 0.5.0 rejects `UNWIND` over a literal list and a bare
+   `RETURN 1`. Are these on the roadmap, or should tools treat `MATCH ... RETURN` as the
+   supported subset?
