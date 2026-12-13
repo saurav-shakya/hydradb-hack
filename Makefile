@@ -35,3 +35,10 @@ data: ## download MultiHop-RAG (pinned revision, checksums verified)
 
 split: ## regenerate bench/split.json (seeded; committed, normally not needed)
 	$(PY) -m bench.data split
+
+.PHONY: llm-check test
+llm-check: ## one tiny real Anthropic call (needs ANTHROPIC_API_KEY)
+	$(PY) -m bench.llm
+
+test: ## unit tests (no key, no network)
+	$(PY) -m pytest -q tests
