@@ -1,0 +1,30 @@
+# Wirepath: every number in results/ comes from these targets.
+SHELL := /bin/bash
+PY ?= .venv/bin/python
+HYDRA_IMAGE := ghcr.io/hydra-db/hydradb:0.5.0
+HYDRA_TOKEN ?= local-development-token-32-bytes
+COMPOSE := docker compose -f infra/docker-compose.yml
+
+.PHONY: help setup hydradb-up hydradb-down hydradb-check
+
+help:
+	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-16s %s\n", $$1, $$2}'
+
+setup: ## create .venv and install Python deps
+	uv venv --python 3.12 .venv
+	uv pip install --python .venv/bin/python -r requirements.txt
+
+hydradb-up: ## start a local HydraDB node (Docker); data kept in .hydradb/store
+	@mkdir -p .hydradb/store
+	@test -f .hydradb/auth-token || printf '%s\n' '$(HYDRA_TOKEN)' > .hydradb/auth-token
+	@chmod 600 .hydradb/auth-token
+	@# the image runs as uid 10001; hand it the store and token (no sudo needed)
+	@docker run --rm --user root --entrypoint chown -v "$$PWD/.hydradb:/x" $(HYDRA_IMAGE) -R 10001:10001 /x
+	$(COMPOSE) up -d
+	@for i in $$(seq 1 60); do curl -fsS http://127.0.0.1:9090/readyz >/dev/null 2>&1 && echo "HydraDB ready" && exit 0; sleep 1; done; echo "HydraDB did not become ready"; $(COMPOSE) logs --tail 50; exit 1
+
+hydradb-down: ## stop HydraDB (data is kept)
+	$(COMPOSE) down
+
+hydradb-check: ## smoke test: SelfGraph writes and reads through HydraDB
+	$(PY) -m bench.smoke_hydradb
