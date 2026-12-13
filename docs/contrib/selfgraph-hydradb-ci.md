@@ -1,6 +1,6 @@
 # SelfGraph contribution: run the Python suite on HydraDB in CI
 
-Status: issue drafted; fix pushed to the fork, branch `claude/friendly-keller-osgp1a`
+Status: issue drafted; fix pushed to the fork, branch `hydradb-ci-suite`
 (https://github.com/saurav-shakya/selfgraph). Waiting for a maintainer `/approved`.
 
 SelfGraph's contribution flow is issue-first: post the issue, wait for a maintainer to
