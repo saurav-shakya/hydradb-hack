@@ -15,6 +15,8 @@ from bench.config import ROOT, settings
 from bench.score import paired_bootstrap_p
 
 FROZEN = ROOT / "bench" / "frozen.json"
+README = ROOT / "README.md"
+START, END = "<!-- results:start -->", "<!-- results:end -->"
 TYPES = ("inference_query", "comparison_query", "temporal_query", "null_query")
 
 
@@ -27,6 +29,20 @@ def load(split: str, name: str) -> tuple[dict, list[dict]]:
 
 def pct(x: float | None) -> str:
     return "-" if x is None else f"{100 * x:.1f}"
+
+
+def update_readme(table: list[str], path: Path = README) -> bool:
+    """Put the headline table between the README's results markers, so the README shows what make eval wrote.
+
+    Returns False when the README has no markers, and leaves it unchanged.
+    """
+    text = path.read_text()
+    if START not in text or END not in text:
+        return False
+    head, rest = text.split(START, 1)
+    _, tail = rest.split(END, 1)
+    path.write_text(head + START + "\n" + "\n".join(table) + "\n" + END + tail)
+    return True
 
 
 def main() -> None:
@@ -58,6 +74,7 @@ def main() -> None:
             f"| {label} | {pct(o['strict'])} [{pct(lo)}, {pct(hi)}] | {pct(o['official'])} | {pct(o['evidence_recall'])} "
             f"| ${o['cost_usd_per_q']:.4f} | {o['latency_s_p50']:.2f}s | {o['latency_s_p95']:.2f}s | {p} |"
         )
+    headline = lines[2:]
     lines += ["", "## By question type (strict / official)", "", "| System | " + " | ".join(TYPES) + " |", "|---" * (len(TYPES) + 1) + "|"]
     for label, (summary, _) in runs.items():
         cells = []
@@ -90,6 +107,8 @@ def main() -> None:
     out.write_text("\n".join(lines))
     print("\n".join(lines))
     print(f"wrote {out}")
+    if args.split == "test" and update_readme(headline + ["", f"Full report: [results/report-test.md](results/report-test.md)."]):
+        print(f"updated {README.name}")
 
 
 if __name__ == "__main__":
