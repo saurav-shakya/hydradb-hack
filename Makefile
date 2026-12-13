@@ -28,3 +28,10 @@ hydradb-down: ## stop HydraDB (data is kept)
 
 hydradb-check: ## smoke test: SelfGraph writes and reads through HydraDB
 	$(PY) -m bench.smoke_hydradb
+
+.PHONY: data split
+data: ## download MultiHop-RAG (pinned revision, checksums verified)
+	$(PY) -m bench.data download
+
+split: ## regenerate bench/split.json (seeded; committed, normally not needed)
+	$(PY) -m bench.data split
