@@ -24,3 +24,17 @@ services:
       GRAPH_AUTH_TOKEN_FILE: /run/secrets/auth-token
       GRAPH_ALLOW_PLAINTEXT: "true"
     restart: unless-stopped
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+    container_name: wirepath-api
+    profiles: ["app"]           # `docker compose --profile app up -d`
+    depends_on: [hydradb]
+    env_file: ../.env
+    environment:
+      HYDRADB_URI: bolt://hydradb:7687   # bolt:// is a direct connection, no routing table
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
