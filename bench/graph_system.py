@@ -76,7 +76,7 @@ class GraphRetriever:
                 n += 1
                 parts.append(f"[{n}] GRAPH: {rec.text}")
                 items.append({"kind": "relation", "n": n, "id": rec.id, "text": rec.text})
-        return Retrieved(context="\n\n".join(parts), article_ids=seen, latency_s=latency, items=items)
+        return Retrieved(context="\n\n".join(parts), article_ids=seen, latency_s=latency, items=items, raw=result)
 
 
 def open_graph(namespace: str | None = None) -> SelfGraph:

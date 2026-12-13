@@ -24,6 +24,7 @@ class Retrieved:
     article_ids: list[str]  # in rank order, deduplicated
     latency_s: float
     items: list[dict]
+    raw: object = None  # the SelfGraph RetrievalResult, for graph systems
 
 
 class RagIndex:

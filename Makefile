@@ -50,6 +50,10 @@ ingest: ## build the news graph in HydraDB with LLM extraction (needs ANTHROPIC_
 ingest-regex: ## build a no-LLM graph for local tests
 	$(PY) -m bench.ingest --extraction regex --namespace multihop-regex
 
+.PHONY: api
+api: ## run the Wirepath API on :8000
+	.venv/bin/uvicorn app.main:app --port 8000 --reload
+
 K ?= 6
 BUDGET ?= 3000
 .PHONY: dev-rag dev-graph dev-hybrid
