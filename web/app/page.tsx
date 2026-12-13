@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { GraphView } from "@/components/GraphView";
 import { ask, timeline, type AskResponse, type Citation, type GraphNode, type Timeline } from "@/lib/api";
@@ -117,7 +118,7 @@ export default function Home() {
           <h1 className="font-serif text-4xl font-bold tracking-tight text-stone-900">Wirepath</h1>
           <p className="mt-1 text-stone-600">Follow the wire. See the path. Every answer shows its sources and the facts that connect them.</p>
         </div>
-        <a href="/benchmark" className="font-mono text-xs text-stone-500 hover:text-stone-900">benchmark →</a>
+        <Link href="/benchmark" className="font-mono text-xs text-stone-500 hover:text-stone-900">benchmark →</Link>
       </header>
 
       <form

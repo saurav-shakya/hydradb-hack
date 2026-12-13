@@ -71,6 +71,21 @@ def main() -> None:
         cost = sum(v["cost_usd"] for v in json.loads(ingest.read_text()).values())
         lines += ["", f"One-time graph build (LLM extraction of 609 articles): ${cost:.2f}."]
     lines += ["", "Every row traces to `results/runs/<split>/<run>.jsonl`, one line per question.", ""]
+    table = {
+        "split": args.split,
+        "model": frozen["model"],
+        "systems": {
+            label: {
+                "overall": summary["overall"],
+                "by_type": summary["by_type"],
+                "p_vs_rag": None if label == "rag" else paired_bootstrap_p(
+                    [r["strict"] for r in base_rows], [r["strict"] for r in rows]),
+            }
+            for label, (summary, rows) in runs.items()
+        },
+    }
+    web_json = ROOT / "web" / "public" / "benchmark.json"
+    web_json.write_text(json.dumps(table, indent=1))
     out = settings.results_dir / f"report-{args.split}.md"
     out.write_text("\n".join(lines))
     print("\n".join(lines))
