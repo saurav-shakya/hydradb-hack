@@ -12,3 +12,4 @@ node_modules/
 .DS_Store
 results/runs/*/fake-*
 wirepath-cache.tar.gz
+.wirepath/

@@ -1,0 +1,71 @@
+# Wirepath on one VM: HydraDB, the API, the web app, and Caddy for HTTPS.
+#
+#   WIREPATH_HOST=203-0-113-7.sslip.io make deploy     (see docs/DEPLOY.md)
+#
+# Only Caddy is published. HydraDB and the API are reachable on the compose network only.
+name: wirepath
+
+services:
+  hydradb:
+    image: ghcr.io/hydra-db/hydradb:0.5.0
+    volumes:
+      - ../.hydradb/store:/data
+      - ../.hydradb/auth-token:/run/secrets/auth-token:ro
+    environment:
+      CLOUD_PROVIDER: local
+      LOCAL_PATH: /data
+      GRAPH_NAMESPACE: default
+      GRAPH_ID: default
+      GRAPH_CELL_ID: cell-0
+      GRAPH_CELLS: cell-0
+      GRAPH_NODE_ID: node-0
+      GRAPH_ADVERTISED_BOLT_ADDR: hydradb:7687
+      GRAPH_BOLT_NODE_ADDRESSES: node-0=hydradb:7687
+      GRAPH_AUTH_TOKEN_FILE: /run/secrets/auth-token
+      GRAPH_ALLOW_PLAINTEXT: "true"
+      GRAPH_USAGE_REPORT_ENABLED: "false"
+    # A node on local storage that is killed instead of stopped cannot write again
+    # (docs/UPSTREAM.md). Give it time to shut down cleanly.
+    stop_grace_period: 2m
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+    env_file: ../.env
+    environment:
+      HYDRADB_URI: bolt://hydradb:7687
+      WIREPATH_DB: /state/wirepath.sqlite
+    volumes:
+      - ../.wirepath:/state            # workspaces, article list, saved answers
+      - ../bench/cache:/srv/bench/cache # LLM cache: `make deploy-ingest` replays it for free
+    depends_on: [hydradb]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=10)"]
+      interval: 60s
+      timeout: 15s
+      start_period: 60s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../web
+      args:
+        WIREPATH_API_URL: http://api:8000
+    depends_on: [api]
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    command: caddy reverse-proxy --from ${WIREPATH_HOST:-localhost} --to web:3000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+    depends_on: [web]
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
