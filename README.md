@@ -2,11 +2,9 @@
 
 **Follow the wire. See the path.**
 
-Wirepath answers questions over a news archive and shows how it got there: the articles
-it read, the people and companies that connect them, and the order things happened in.
-Ask a question like "Did TechCrunch's November 18, 2023 report on Sam Altman and Fortune's
-report the same day agree about the OpenAI board?" and you get a short answer, numbered
-citations, and the graph path behind it.
+Wirepath turns the news you follow into a knowledge graph. Create a desk, feed it article
+links, RSS feeds or pasted text, and ask across all of it. Every answer cites the articles it
+read and shows the chain of facts that connects them, as it stood on any date you pick.
 
 Built for the HydraDB "Prove It" hackathon on [HydraDB](https://github.com/hydra-db/hydradb)
 (the graph database) and [SelfGraph](https://github.com/hydra-db/selfgraph) (text to graph).
@@ -26,11 +24,18 @@ question in `results/runs/`.
 
 ## What you can do with it
 
-- **Ask** a question in plain English and get a short answer with `[n]` citations.
-- **See the path**: the entities and relations the answer used, drawn as a graph.
-- **Read the sources**: every citation opens the passage and the article it came from.
-- **Go back in time**: set an "as of" date and Wirepath answers from what was known then.
-- **Follow an entity**: a timeline of every article that mentions a person or company.
+| | |
+|---|---|
+| **Desks** | A desk is your own graph (one HydraDB namespace). No sign-up: its link is its key. The 609-article MultiHop-RAG corpus is the read-only demo desk. |
+| **Add sources** | Paste a link, an RSS feed (its 10 newest items) or text. Each article is read, its entities and facts extracted by SelfGraph, and its status shown live: queued, processing, done or failed. |
+| **Ask** | Plain-English questions, answered with `[n]` citations to passages and graph facts, and the graph of what the answer used. Set **as of** a date to answer from what was known then. |
+| **Share** | Every answer has its own link (`/a/<id>`) with its sources and graph. |
+| **Entity pages** | Any person or company: every connection with the article and quote behind it, the coverage timeline, and **what changed since** a date you pick. |
+| **Connect** | Pick two entities and see the shortest chain of reported facts between them, each step with its source. |
+
+Vector search can rank passages. It cannot say how two people are connected, what changed
+about a company since Tuesday, or what was known on a given date. Those are graph questions,
+and they are the product.
 
 ## How it works
 
@@ -49,7 +54,11 @@ question ──► SelfGraph retrieve (passages + graph facts, token budget, as_
   RAG gets, plus `GRAPH:` fact lines.
 - `bench/rag.py` is the baseline: `BAAI/bge-base-en-v1.5` embeddings and exact FAISS search
   over the same chunks.
-- `app/main.py` is the API the site uses; `web/` is the Next.js site.
+- `app/` is the product API: `registry.py` (desks, articles, saved answers in SQLite),
+  `sources.py` (links, feeds and text to articles, with an SSRF guard), `hub.py` (one
+  SelfGraph per desk over one HydraDB connection pool, and the background ingest queue),
+  `entities.py` (entity pages and connect), `main.py` (routes and rate limits).
+- `web/` is the Next.js site: landing, desk, entity, connect, shared answer, benchmark.
 
 ## Benchmark
 
@@ -79,7 +88,24 @@ To rerun for free, download `wirepath-cache.tar.gz` from the repo's releases, ru
 `make cache-unpack` and set `WIREPATH_OFFLINE=1`: every LLM response then comes from the
 cache. Details in [docs/RUNNING.md](docs/RUNNING.md).
 
-`make help` lists every target. `make test` runs the unit tests with no key and no network.
+`make help` lists every target. `make test` runs the unit tests with no key and no network
+(the end-to-end product test also runs when a HydraDB node is up).
+
+### Run the product locally
+
+```bash
+make hydradb-up
+.venv/bin/uvicorn app.main:app --port 8000        # needs ANTHROPIC_API_KEY in .env
+cd web && npm install && npm run dev              # http://localhost:3000
+```
+
+No key? `WIREPATH_EXTRACTION=regex WIREPATH_FAKE_LLM=1` runs the whole product with a
+heuristic extractor and no model calls, for UI work.
+
+### Deploy
+
+One VM with Docker: `WIREPATH_HOST=<ip>.sslip.io make deploy` starts HydraDB, the API,
+the site and HTTPS. Steps in [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Repo layout
 
@@ -87,9 +113,9 @@ cache. Details in [docs/RUNNING.md](docs/RUNNING.md).
 |---|---|
 | `bench/` | benchmark harness: data, split, ingest, both systems, runner, scorer, report |
 | `results/` | per-question logs and reports |
-| `app/` | FastAPI service behind the site |
+| `app/` | product API: desks, sources, ingest queue, answers, entity pages |
 | `web/` | Next.js site |
-| `infra/` | Docker Compose for HydraDB and the API |
+| `infra/` | Docker Compose for local dev and for production, HydraDB bug repro |
 | `docs/` | plan, running guide, dev log, upstream notes |
 
 ## Upstream
@@ -97,7 +123,13 @@ cache. Details in [docs/RUNNING.md](docs/RUNNING.md).
 We report what we find in SelfGraph and HydraDB in [docs/UPSTREAM.md](docs/UPSTREAM.md).
 Running SelfGraph's own test suite on HydraDB found 10 tests that fail only there, because
 CI never runs the suite on HydraDB. The fix is in
-[docs/contrib/selfgraph-hydradb-ci.md](docs/contrib/selfgraph-hydradb-ci.md).
+[docs/contrib/selfgraph-hydradb-ci.md](docs/contrib/selfgraph-hydradb-ci.md)
+(issue [#1403](https://github.com/hydra-db/selfgraph/issues/1403), approved).
+
+Building the ingest queue also found a HydraDB bug: after an unclean stop, a node on local
+storage still answers `/readyz` but can no longer write. `infra/repro_hydradb_kill.sh`
+shows it in three steps; the deploy gives HydraDB a long stop grace period and the API's
+health check makes a real write because of it.
 
 ## License
 
