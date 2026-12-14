@@ -82,3 +82,25 @@ eval: data hydradb-up ## rerun every number: build graph (cached), run frozen sy
 
 eval-dev: ## the same frozen systems on the dev split
 	$(PY) -m bench.evaluate --split dev
+
+# Production: one VM with Docker. See docs/DEPLOY.md.
+PROD := docker compose -f infra/docker-compose.prod.yml
+.PHONY: deploy deploy-ingest deploy-logs deploy-stop
+deploy: ## start HydraDB, API, web and HTTPS on this machine (needs .env and WIREPATH_HOST)
+	@test -f .env || (echo "copy .env.example to .env and fill it in first"; exit 1)
+	@test -n "$(WIREPATH_HOST)" || (echo "set WIREPATH_HOST, e.g. WIREPATH_HOST=203-0-113-7.sslip.io"; exit 1)
+	@mkdir -p .hydradb/store .wirepath bench/cache
+	@grep -E '^HYDRADB_TOKEN=.{32,}' .env >/dev/null || (echo "set HYDRADB_TOKEN in .env (32+ characters)"; exit 1)
+	@grep -E '^HYDRADB_TOKEN=' .env | cut -d= -f2- | tr -d '\n' > .hydradb/auth-token && chmod 600 .hydradb/auth-token
+	@docker run --rm --user root --entrypoint chown -v "$$PWD/.hydradb:/x" $(HYDRA_IMAGE) -R 10001:10001 /x
+	WIREPATH_HOST=$(WIREPATH_HOST) $(PROD) up -d --build
+	@echo "Wirepath is starting at https://$(WIREPATH_HOST)"
+
+deploy-ingest: ## build the demo graph on the deployed node (free with the release cache unpacked)
+	$(PROD) exec api python -m bench.ingest --extraction llm --workers 2
+
+deploy-logs: ## follow the deployed stack's logs
+	$(PROD) logs -f --tail 100
+
+deploy-stop: ## stop the stack cleanly (HydraDB gets two minutes to shut down)
+	$(PROD) stop
