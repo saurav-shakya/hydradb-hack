@@ -7,6 +7,7 @@ graph facts that come with it.
 from __future__ import annotations
 
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -14,6 +15,7 @@ from selfgraph import SelfGraph, ids
 
 from bench.chunks import article_chunks, article_text, corpus, render_passage
 from bench.config import settings
+from bench.data import Article
 from bench.rag import Retrieved
 
 # Navigation edges added at ingest. They join articles to entities and outlets; their
@@ -25,12 +27,7 @@ NAV_RELATIONS = ("-[MENTIONS]->", "-[PUBLISHED_BY]->")
 def chunk_index() -> dict[str, tuple[str, str]]:
     """SelfGraph chunk id -> (article id, chunk text), derived the way SelfGraph derives it."""
     articles, _ = corpus()
-    out: dict[str, tuple[str, str]] = {}
-    for a in articles.values():
-        sv = ids.source_version_id(a.id, ids.content_hash(article_text(a).encode()))
-        for c in article_chunks(a):
-            out[ids.chunk_id(sv, c.index)] = (a.id, c.text)
-    return out
+    return {cid: (a.id, text) for a in articles.values() for cid, text in chunk_ids(a)}
 
 
 @dataclass(frozen=True)
@@ -41,12 +38,28 @@ class GraphParams:
     show_nav: bool = False
 
 
+def chunk_ids(article: Article) -> list[tuple[str, str]]:
+    """(SelfGraph chunk id, chunk text) for every chunk `insert.text` stores for this article."""
+    sv = ids.source_version_id(article.id, ids.content_hash(article_text(article).encode()))
+    return [(ids.chunk_id(sv, c.index), c.text) for c in article_chunks(article)]
+
+
 class GraphRetriever:
-    def __init__(self, graph: SelfGraph, params: GraphParams = GraphParams()) -> None:
+    """`articles` (id -> Article) and `chunks` (chunk id -> (article id, text)) default to the
+    benchmark corpus; the product passes a workspace's own."""
+
+    def __init__(
+        self,
+        graph: SelfGraph,
+        params: GraphParams = GraphParams(),
+        *,
+        articles: Mapping[str, Article] | None = None,
+        chunks: Mapping[str, tuple[str, str]] | None = None,
+    ) -> None:
         self.graph = graph
         self.params = params
-        self.articles, _ = corpus()
-        self.chunks = chunk_index()
+        self.articles = articles if articles is not None else corpus()[0]
+        self.chunks = chunks if chunks is not None else chunk_index()
 
     async def search(self, question: str, *, as_of: str | None = None) -> Retrieved:
         p = self.params
