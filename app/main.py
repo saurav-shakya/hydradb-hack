@@ -217,7 +217,7 @@ def _article_card(articles, article_id: str) -> dict:
             "published_at": a.published_at}
 
 
-def _graph_view(articles, result_items: list[dict], subgraph, cited: set[int]) -> dict:
+def _graph_view(articles, chunks, result_items: list[dict], subgraph, cited: set[int]) -> dict:
     """Nodes and edges for the UI: the graph facts the answer cited (else the nearest few),
     their endpoints, and the articles it cited."""
     names = {e.id: e for e in subgraph.entities}
@@ -234,11 +234,30 @@ def _graph_view(articles, result_items: list[dict], subgraph, cited: set[int]) -
             nodes[eid] = {"id": eid, "label": e.name if e else eid, "type": e.type if e else "Thing"}
         edges.append({"id": r.id, "source": r.from_entity, "target": r.to_entity, "label": r.type,
                       "event_time": r.event_time.isoformat() if r.event_time else None})
-    for i in result_items:
-        if i["kind"] == "passage" and (not cited or i["n"] in cited):
-            a = articles[i["article_id"]]
-            nid = "article:" + a.id
-            nodes[nid] = {"id": nid, "label": f"{a.source} · {a.published_at[:10]}", "type": "Article"}
+    # Each cited article, joined to the graph entities its passage names, so the picture shows
+    # which reports the answer rests on and what they are about.
+    passages = [i for i in result_items if i["kind"] == "passage" and (not cited or i["n"] in cited)]
+    candidates = [e for e in subgraph.entities if e.type not in ("Article", "NewsSource") and len(e.name) >= 4]
+    mentions: dict[str, list[str]] = {}
+    for i in passages:
+        text = chunks[i["chunk_id"]][1]
+        mentions["article:" + i["article_id"]] = [e.id for e in candidates if e.name in text]
+    counts: dict[str, int] = {}
+    for ids in mentions.values():
+        for eid in ids:
+            counts[eid] = counts.get(eid, 0) + 1
+    keep = set(nodes) | set(sorted(counts, key=lambda k: -counts[k])[: max(0, 8 - len(nodes))])
+    for i in passages:
+        a = articles[i["article_id"]]
+        nid = "article:" + a.id
+        nodes[nid] = {"id": nid, "label": f"{a.source} · {a.published_at[:10]}", "type": "Article"}
+        for eid in mentions[nid]:
+            if eid not in keep:
+                continue
+            e = names[eid]
+            nodes.setdefault(eid, {"id": eid, "label": e.name, "type": e.type})
+            edges.append({"id": f"{nid}->{eid}", "source": nid, "target": eid, "label": "MENTIONS",
+                          "event_time": a.published_at})
     return {"nodes": list(nodes.values()), "edges": edges}
 
 
@@ -283,7 +302,7 @@ async def ask(body: AskIn, request: Request) -> dict:
         "answer": extract_answer(reply),
         "explanation": reply.rsplit("\nAnswer:", 1)[0].strip(),
         "citations": citations,
-        "graph": _graph_view(articles, ctx.items, ctx.raw.subgraph, cited_numbers(reply)),
+        "graph": _graph_view(articles, retriever.chunks, ctx.items, ctx.raw.subgraph, cited_numbers(reply)),
         "timings": {"retrieval_s": round(ctx.latency_s, 3), "llm_s": round(llm_s, 3),
                     "total_s": round(time.perf_counter() - t0, 3)},
         "cost_usd": round(cost, 6),
