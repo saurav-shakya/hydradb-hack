@@ -71,10 +71,16 @@ export function GraphView({
         const x1 = clamp(l.source.x, W), y1 = clamp(l.source.y, H), x2 = clamp(l.target.x, W), y2 = clamp(l.target.y, H);
         return (
           <g key={l.id}>
-            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#d6d3d1" strokeWidth={1.5} markerEnd="url(#arrow)" />
-            <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 4} textAnchor="middle" className="fill-stone-500 font-mono text-[9px]">
-              {l.label}
-            </text>
+            {l.label === "MENTIONS" ? (
+              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#e7e5e4" strokeWidth={1} strokeDasharray="3 3" />
+            ) : (
+              <>
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#a8a29e" strokeWidth={1.75} markerEnd="url(#arrow)" />
+                <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 4} textAnchor="middle" className="fill-amber-800 font-mono text-[9px]">
+                  {l.label.toLowerCase().replace(/_/g, " ")}
+                </text>
+              </>
+            )}
           </g>
         );
       })}
@@ -90,6 +96,14 @@ export function GraphView({
           </g>
         );
       })}
+      <g transform={`translate(12,${H - 14})`} className="font-mono text-[9px]">
+        <circle r={4} cx={4} cy={-3} fill="#b45309" />
+        <text x={12} y={0} className="fill-stone-500">article</text>
+        <line x1={58} y1={-3} x2={78} y2={-3} stroke="#d6d3d1" strokeDasharray="3 3" />
+        <text x={82} y={0} className="fill-stone-500">mentions</text>
+        <line x1={132} y1={-3} x2={152} y2={-3} stroke="#a8a29e" strokeWidth={1.75} />
+        <text x={156} y={0} className="fill-stone-500">reported fact</text>
+      </g>
     </svg>
   );
 }
