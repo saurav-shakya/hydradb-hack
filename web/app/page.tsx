@@ -1,216 +1,127 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { GraphView } from "@/components/GraphView";
-import { ask, timeline, type AskResponse, type Citation, type GraphNode, type Timeline } from "@/lib/api";
+import { Header } from "@/components/Header";
+import { api, DEMO } from "@/lib/api";
 
 const EXAMPLES = [
-  "How is Sam Bankman-Fried connected to Alameda Research?",
   "What happened between OpenAI's board and Sam Altman in November 2023?",
-  "Which companies did the EU press under the Digital Services Act?",
-  "What did The Verge report about Google's antitrust trial?",
+  "How is Sam Bankman-Fried connected to Alameda Research?",
+  "Did TechCrunch and The Verge both report on Google's antitrust trial?",
 ];
 
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-}
-
-/** Turn "... [2] ... [3, 4]" into text with clickable citation chips. */
-function WithCitations({ text, onCite }: { text: string; onCite: (n: number) => void }) {
-  const parts = text.split(/(\[\d+(?:\s*,\s*\d+)*\])/g);
-  return (
-    <>
-      {parts.map((p, i) => {
-        const m = p.match(/^\[(.+)\]$/);
-        if (!m) return <span key={i}>{p}</span>;
-        return m[1].split(",").map((s) => {
-          const n = Number(s.trim());
-          return (
-            <button
-              key={`${i}-${n}`}
-              onClick={() => onCite(n)}
-              className="mx-0.5 rounded bg-amber-100 px-1.5 py-0.5 align-baseline font-mono text-xs text-amber-900 hover:bg-amber-200"
-            >
-              {n}
-            </button>
-          );
-        });
-      })}
-    </>
-  );
-}
-
-function SourceCard({ c, active }: { c: Citation; active: boolean }) {
-  return (
-    <li
-      id={`cite-${c.n}`}
-      className={`rounded-lg border p-4 transition ${active ? "border-amber-500 bg-amber-50" : "border-stone-200 bg-white"}`}
-    >
-      <div className="mb-1 flex items-center gap-2 font-mono text-xs text-stone-500">
-        <span className="rounded bg-stone-100 px-1.5 py-0.5 text-stone-700">{c.n}</span>
-        {c.kind === "passage" ? (
-          <>
-            <span className="font-semibold text-stone-800">{c.article.source}</span>
-            <span>·</span>
-            <span>{fmtDate(c.article.published_at)}</span>
-          </>
-        ) : (
-          <span className="font-semibold text-emerald-800">graph fact</span>
-        )}
-      </div>
-      {c.kind === "passage" ? (
-        <>
-          <a href={c.article.url} target="_blank" rel="noreferrer" className="font-serif text-base font-semibold text-stone-900 hover:underline">
-            {c.article.title}
-          </a>
-          <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-stone-600">{c.text}</p>
-        </>
-      ) : (
-        <p className="font-mono text-sm text-stone-800">{c.text}</p>
-      )}
-    </li>
-  );
-}
+const FEATURES = [
+  {
+    title: "Answers that show their path",
+    body: "Every claim cites the article it came from, and the graph shows the facts that join them: who did what, where, and when.",
+  },
+  {
+    title: "Ask as of any date",
+    body: "Every fact keeps the time it was reported. Ask what was known on Oct 15 and get the answer you would have got that day.",
+  },
+  {
+    title: "What changed since",
+    body: "Open any person or company: its connections, the articles that mention it, and what is new since the date you pick.",
+  },
+  {
+    title: "Your feeds, your graph",
+    body: "Paste links, an RSS feed, or text. Wirepath reads it, pulls out entities and facts, and adds them to your desk's graph.",
+  },
+];
 
 export default function Home() {
-  const [question, setQuestion] = useState("");
-  const [asOf, setAsOf] = useState("");
-  const [loading, setLoading] = useState(false);
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<AskResponse | null>(null);
-  const [active, setActive] = useState<number | null>(null);
-  const [tl, setTl] = useState<Timeline | null>(null);
 
-  async function run(q: string) {
-    if (!q.trim()) return;
-    setQuestion(q);
-    setLoading(true);
+  async function start(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
     setError(null);
-    setTl(null);
     try {
-      setResult(await ask(q, asOf));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function cite(n: number) {
-    setActive(n);
-    document.getElementById(`cite-${n}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }
-
-  async function openEntity(node: GraphNode) {
-    if (node.type === "Article") return;
-    try {
-      setTl(await timeline(node.id));
-    } catch {
-      setTl(null);
+      const ws = await api.createWorkspace(name.trim() || "My news desk");
+      router.push(`/w/${ws.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
     }
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
-      <header className="mb-8 flex items-end justify-between border-b border-stone-300 pb-4">
-        <div>
-          <h1 className="font-serif text-4xl font-bold tracking-tight text-stone-900">Wirepath</h1>
-          <p className="mt-1 text-stone-600">Follow the wire. See the path. Every answer shows its sources and the facts that connect them.</p>
-        </div>
-        <Link href="/benchmark" className="font-mono text-xs text-stone-500 hover:text-stone-900">benchmark →</Link>
-      </header>
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(question);
-        }}
-        className="flex flex-col gap-3 md:flex-row"
-      >
-        <input
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask about people, companies, and events in the news…"
-          className="flex-1 rounded-lg border border-stone-300 bg-white px-4 py-3 text-stone-900 shadow-sm outline-none focus:border-amber-500"
-        />
-        <label className="flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-600">
-          as of
-          <input
-            type="date"
-            min="2023-09-01"
-            max="2023-12-31"
-            value={asOf}
-            onChange={(e) => setAsOf(e.target.value)}
-            className="bg-transparent py-2 font-mono text-stone-900 outline-none"
-          />
-        </label>
-        <button
-          disabled={loading}
-          className="rounded-lg bg-stone-900 px-6 py-3 font-semibold text-white hover:bg-stone-700 disabled:opacity-50"
-        >
-          {loading ? "Tracing…" : "Ask"}
-        </button>
-      </form>
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        {EXAMPLES.map((ex) => (
-          <button key={ex} onClick={() => run(ex)} className="rounded-full border border-stone-300 px-3 py-1 text-xs text-stone-600 hover:border-stone-500">
-            {ex}
-          </button>
-        ))}
-      </div>
-
-      {error && <p className="mt-6 rounded-lg bg-red-50 p-4 text-sm text-red-800">{error}</p>}
-
-      {result && (
-        <section className="mt-8 grid gap-6 lg:grid-cols-5">
+    <>
+      <Header />
+      <main className="mx-auto max-w-6xl px-6 py-14">
+        <section className="grid gap-10 lg:grid-cols-5">
           <div className="lg:col-span-3">
-            <p className="font-mono text-xs uppercase tracking-wide text-stone-500">
-              Answer{result.as_of ? ` · as of ${fmtDate(result.as_of)}` : ""}
+            <h1 className="font-serif text-5xl font-bold leading-tight tracking-tight text-stone-900">
+              Follow the wire.
+              <br />
+              See the path.
+            </h1>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-stone-600">
+              Wirepath turns the news you follow into a knowledge graph. Ask a question and get an answer that cites its
+              articles and shows the chain of facts that connects them, as it stood on any date.
             </p>
-            <p className="mt-1 font-serif text-3xl font-bold text-stone-900">{result.answer}</p>
-            <p className="mt-4 whitespace-pre-line leading-relaxed text-stone-700">
-              <WithCitations text={result.explanation} onCite={cite} />
-            </p>
-            <p className="mt-4 font-mono text-xs text-stone-400">
-              retrieval {result.timings.retrieval_s?.toFixed(2)}s · model {result.timings.llm_s?.toFixed(2)}s · ${result.cost_usd.toFixed(4)}
-            </p>
-            <h2 className="mt-8 mb-3 font-mono text-xs uppercase tracking-wide text-stone-500">Sources and facts</h2>
-            <ul className="space-y-3">
-              {result.citations.map((c) => (
-                <SourceCard key={c.n} c={c} active={active === c.n} />
+            <div className="mt-8 space-y-2">
+              <p className="font-mono text-xs uppercase tracking-wide text-stone-500">Try the demo desk · 609 articles, Sep to Dec 2023</p>
+              {EXAMPLES.map((q) => (
+                <Link
+                  key={q}
+                  href={`/w/${DEMO}?q=${encodeURIComponent(q)}`}
+                  className="block rounded-lg border border-stone-300 bg-white px-4 py-3 text-stone-800 hover:border-amber-500"
+                >
+                  {q} <span className="text-amber-700">→</span>
+                </Link>
               ))}
-            </ul>
-          </div>
-          <aside className="lg:col-span-2">
-            <div className="sticky top-6 space-y-4">
-              <div className="rounded-lg border border-stone-200 bg-white p-3">
-                <p className="mb-1 font-mono text-xs uppercase tracking-wide text-stone-500">The path · click an entity for its timeline</p>
-                <GraphView nodes={result.graph.nodes} edges={result.graph.edges} onSelect={openEntity} />
-              </div>
-              {tl && (
-                <div className="rounded-lg border border-stone-200 bg-white p-4">
-                  <p className="font-mono text-xs uppercase tracking-wide text-stone-500">Timeline</p>
-                  <p className="font-serif text-lg font-semibold">{tl.entity.name}</p>
-                  <ol className="mt-3 space-y-2 border-l border-stone-200 pl-4">
-                    {tl.articles.map((a) => (
-                      <li key={a.url} className="text-sm">
-                        <span className="font-mono text-xs text-stone-500">{fmtDate(a.published_at)} · {a.source}</span>
-                        <br />
-                        <a href={a.url} target="_blank" rel="noreferrer" className="text-stone-800 hover:underline">
-                          {a.title}
-                        </a>
-                      </li>
-                    ))}
-                    {!tl.articles.length && <li className="text-sm text-stone-500">No articles found.</li>}
-                  </ol>
-                </div>
-              )}
             </div>
-          </aside>
+          </div>
+          <div className="lg:col-span-2">
+            <form onSubmit={start} className="rounded-xl border border-stone-300 bg-white p-6 shadow-sm">
+              <p className="font-serif text-2xl font-semibold">Start your own desk</p>
+              <p className="mt-2 text-sm text-stone-600">
+                A desk is your own graph. Feed it the links and feeds you track, then ask across all of them. No sign-up:
+                the desk&rsquo;s link is its key, so keep it.
+              </p>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Fintech regulation, Client: Acme"
+                className="mt-4 w-full rounded-lg border border-stone-300 px-4 py-3 outline-none focus:border-amber-500"
+              />
+              <button disabled={busy} className="mt-3 w-full rounded-lg bg-stone-900 py-3 font-semibold text-white hover:bg-stone-700 disabled:opacity-50">
+                {busy ? "Creating…" : "Create desk"}
+              </button>
+              {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+            </form>
+          </div>
         </section>
-      )}
-    </main>
+
+        <section className="mt-16 grid gap-6 border-t border-stone-300 pt-10 md:grid-cols-2 lg:grid-cols-4">
+          {FEATURES.map((f) => (
+            <div key={f.title}>
+              <p className="font-serif text-lg font-semibold text-stone-900">{f.title}</p>
+              <p className="mt-2 text-sm leading-relaxed text-stone-600">{f.body}</p>
+            </div>
+          ))}
+        </section>
+
+        <section className="mt-12 rounded-xl bg-stone-900 p-8 text-stone-100">
+          <p className="font-mono text-xs uppercase tracking-wide text-amber-400">Measured, not claimed</p>
+          <p className="mt-2 max-w-3xl font-serif text-2xl">
+            The same text and the same model, answered two ways: top-k vector search, and Wirepath&rsquo;s graph. Same 2,300
+            questions, accuracy, cost and latency, rerun with one command.
+          </p>
+          <Link href="/benchmark" className="mt-4 inline-block font-mono text-sm text-amber-400 hover:underline">
+            see the benchmark →
+          </Link>
+        </section>
+      </main>
+      <footer className="mx-auto max-w-6xl px-6 pb-10 font-mono text-xs text-stone-400">
+        Built on HydraDB and SelfGraph · open source (MIT)
+      </footer>
+    </>
   );
 }
