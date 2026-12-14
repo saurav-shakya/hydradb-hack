@@ -5,3 +5,5 @@ python-dotenv>=1.0
 numpy>=1.26
 fastapi>=0.115
 uvicorn[standard]>=0.30
+trafilatura>=2.0
+feedparser>=6.0
