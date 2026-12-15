@@ -48,9 +48,11 @@ def update_readme(table: list[str], path: Path = README) -> bool:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", default="test")
+    parser.add_argument("--limit", type=int, help="report the runs made with the same --limit")
     args = parser.parse_args()
     frozen = json.loads(FROZEN.read_text())
-    runs = {label: load(args.split, run["name"]) for label, run in frozen["runs"].items()}
+    suffix = f"-limit{args.limit}" if args.limit else ""
+    runs = {label: load(args.split, run["name"] + suffix) for label, run in frozen["runs"].items()}
     base_rows = runs["rag"][1]
 
     lines = [
@@ -59,6 +61,9 @@ def main() -> None:
         f"Model: `{frozen['model']}` for every system. Questions: {runs['rag'][0]['overall']['n']}. "
         f"Frozen at commit `{frozen.get('commit', 'see git log')}`.",
         "",
+        *([f"**Subset:** the first {args.limit} questions of the seeded `{args.split}` split "
+           "(`bench/split.json` order), not the whole split. Run without `--limit` for every question.", ""]
+          if args.limit else []),
         "**Strict** = normalized exact match (headline). **Official** = MultiHop-RAG's own scorer "
         "(one shared word counts). 95% bootstrap intervals in brackets. "
         "p = paired bootstrap, one-sided, that the system is not better than RAG on strict.",
@@ -103,11 +108,11 @@ def main() -> None:
     }
     web_json = ROOT / "web" / "public" / "benchmark.json"
     web_json.write_text(json.dumps(table, indent=1))
-    out = settings.results_dir / f"report-{args.split}.md"
+    out = settings.results_dir / f"report-{args.split}{suffix}.md"
     out.write_text("\n".join(lines))
     print("\n".join(lines))
     print(f"wrote {out}")
-    if args.split == "test" and update_readme(headline + ["", f"Full report: [results/report-test.md](results/report-test.md)."]):
+    if args.split == "test" and update_readme(headline + ["", f"Full report: [{out.relative_to(ROOT)}]({out.relative_to(ROOT)})."]):
         print(f"updated {README.name}")
 
 
