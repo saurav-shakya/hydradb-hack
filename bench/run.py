@@ -14,6 +14,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import re
 import statistics
 import time
 from pathlib import Path
@@ -36,10 +37,14 @@ def merge_contexts(graph_ctx, rag_ctx):
     """Hybrid: graph records first, then RAG chunks not already present; renumbered."""
     from bench.rag import Retrieved
 
-    blocks = [b for b in graph_ctx.context.split("\n\n") if b] if graph_ctx.context else []
-    have = {b.split("\n", 1)[1] for b in blocks if "\n" in b}
-    for b in rag_ctx.context.split("\n\n"):
-        if b and b.split("\n", 1)[1] not in have:
+    # Split only where a numbered block starts: chunk text itself can hold blank lines.
+    def split(context: str) -> list[str]:
+        return [b for b in re.split(r"\n\n(?=\[\d+\])", context) if b] if context else []
+
+    blocks = split(graph_ctx.context)
+    have = {b.partition("\n")[2] for b in blocks}
+    for b in split(rag_ctx.context):
+        if b.partition("\n")[2] not in have:
             blocks.append(b)
     renumbered = []
     for i, b in enumerate(blocks, 1):
