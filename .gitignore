@@ -10,3 +10,6 @@ bench/cache/
 node_modules/
 .next/
 .DS_Store
+results/runs/*/fake-*
+wirepath-cache.tar.gz
+.wirepath/

@@ -1,0 +1,39 @@
+{
+  "status": "frozen 2026-12-15 as drafted: no tuning on dev was done before the test run (time ran out); dev was used only for a RAG sanity run",
+  "model": "claude-haiku-4-5",
+  "runs": {
+    "rag": {
+      "name": "frozen-rag",
+      "args": [
+        "--system",
+        "rag",
+        "--k",
+        "6"
+      ]
+    },
+    "graph": {
+      "name": "frozen-graph",
+      "args": [
+        "--system",
+        "graph",
+        "--budget",
+        "3000",
+        "--depth",
+        "2"
+      ]
+    },
+    "hybrid": {
+      "name": "frozen-hybrid",
+      "args": [
+        "--system",
+        "hybrid",
+        "--k",
+        "6",
+        "--budget",
+        "3000",
+        "--depth",
+        "2"
+      ]
+    }
+  }
+}

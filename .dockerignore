@@ -1,0 +1,9 @@
+.venv
+.hydradb
+web
+bench/data
+bench/cache
+results
+.git
+*.tar.gz
+.env
